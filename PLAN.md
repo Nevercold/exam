@@ -16,7 +16,7 @@ First use case: normalization exams (LF 8.2, FISI 2nd year): unnormalized table 
 | Head count | Projector shows how many students are connected: anonymous random id per browser, in memory only |
 | After the run ends | PDFs are still signed for **10 minutes** (grace period, marked on the verification page); after that exports are **unsigned** and visibly marked |
 | Multiple exports | Allowed; each PDF carries its own signature timestamp, the teacher uses the latest |
-| Roles | `admin` (invites, deactivates) and `teacher`; accounts via invite link only |
+| Roles | `admin` (deactivates accounts) and `teacher`; login only via OpenID Connect (e.g. Pocket ID), accounts are created on first login, admin role from a provider group |
 | Sharing | An exam can be shared with all colleagues; everyone with access can view (incl. solution), edit, copy and start it |
 | Solution access | Everyone with access to an exam sees its solution |
 | Grading | Manual. Verification page: upload **one** student PDF → signature check + answer side by side with the solution. No automatic scoring or diffing |
@@ -83,11 +83,10 @@ just an exam whose solution has unchanged tables in every step.
 
 ## Data model (Drizzle)
 
-Accounts, invites, API tokens and OAuth follow Quizzle (see `server/db/schema.ts`):
+Accounts, API tokens and OAuth follow Quizzle (see `server/db/schema.ts`):
 
 ```
-user            id, name, email (unique), passwordHash (null until invite redeemed), isAdmin, active
-invite          tokenHash (PK), userId → user, expiresAt, usedAt          -- admin creates user + link
+user            id, name, email (unique), oidcSub (unique, null until first OpenID login), isAdmin, active
 api_token       id, userId, name, prefix, tokenHash, expiresAt, revokedAt, source ('manual'|'oauth'),
                 oauthClientId, refreshTokenHash, refreshExpiresAt          -- OAuth access tokens are rows here
 oauth_client    id, name, redirectUris                                     -- DCR; CIMD clients not stored
@@ -97,7 +96,7 @@ exam            id, ownerId → user, draft (json), draftUpdatedAt, draftUpdated
 run             id, examId → exam, startedBy → user, pin, snapshot (json), startedAt, endsAt, endedAt
 ```
 
-The first admin is created from `NUXT_ADMIN_EMAIL`/`NUXT_ADMIN_PASSWORD` on startup.
+Admins are the members of the provider group `NUXT_OIDC_ADMIN_GROUP`, synced on every login.
 
 - Editing (UI or MCP) changes `draft`. "Freigeben" copies `draft` → `released`. Only released
   exams can be started.
@@ -136,17 +135,17 @@ solution. The student's name and answers stay in the browser.
 ## Security and privacy
 
 - Server never receives student names or answers; the sign endpoint takes a hash only.
-- No student accounts; nothing about students is stored. Teacher accounts store email, name,
-  password hash.
+- No student accounts; nothing about students is stored. Teacher accounts store email, name
+  and the OpenID subject (no passwords).
 - Solutions never reach student clients: the student endpoint strips them through an allow-list
   zod schema (`toStudentContent`), covered by tests.
 - Signing key from env (`NUXT_SIGNING_PRIVATE_KEY`, PKCS8), key id `kid` in each signature so keys
   can be rotated (old public keys stay configured for verification).
-- Tokens (invites, API, OAuth codes/tokens) stored as SHA-256 hashes only, never sent to clients.
+- Tokens (API, OAuth codes/tokens) stored as SHA-256 hashes only, never sent to clients.
 - Accounts are deactivated, not deleted. Every protected endpoint first checks session/token and
   that the user is not disabled.
-- Rate limits on failed attempts, not normal use (one school = one IP): wrong PINs, failed logins,
-  invalid invite tokens. Sign endpoint: generous per-run limit.
+- Rate limits on failed attempts, not normal use (one school = one IP): wrong PINs. Logins:
+  generous per-IP limit. Sign endpoint: generous per-run limit.
 - User input is never rendered as HTML.
 - Access logs: off in the app; Caddy example config without IP logging.
 - Public repo: no secrets, `example.org` as domain, commits with GitHub noreply address.
@@ -160,6 +159,7 @@ Each phase ends with green `lint`, `typecheck`, `test`, a commit (and push once 
    check), Dockerfile. Domain model (`shared/utils/exam.ts`), hints, signing utils + tests.
 2. **Accounts** ✅ — taken over from Quizzle: admin seed from env, invite links, login/logout, admin user
    list, deactivate, rate limits, API tokens, OAuth 2.1 authorization server.
+   Later replaced password login and invites with OpenID Connect.
 3. **Blocks and editor** ✅ — four MVP blocks, exam list/editor with draft/release, sharing, copy,
    archive, student preview, normalization template + checks, paste tables from spreadsheets.
 4. **Runs and student view** ✅ — start with/without timer, end manually, projector view (PIN, QR,

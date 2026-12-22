@@ -17,7 +17,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
-    "keygen": "node scripts/keygen.mjs"
+    "keygen": "node scripts/keygen.mjs",
+    "mock-oidc": "node scripts/mock-oidc.mjs"
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.153",

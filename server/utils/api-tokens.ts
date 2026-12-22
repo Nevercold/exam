@@ -48,7 +48,7 @@ export async function requireApiTokenUser(event: H3Event) {
       eq(tables.users.active, true),
     ))
     .get()
-  if (!found?.user.passwordHash) throw unauthorized()
+  if (!found?.user.oidcSub) throw unauthorized()
 
   // Avoid a write on every request
   if (!found.token.lastUsedAt || now.getTime() - found.token.lastUsedAt.getTime() > LAST_USED_RESOLUTION_MS) {

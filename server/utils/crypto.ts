@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 
-/** SHA-256 hex. Tokens (invites, API) are stored only in hashed form. */
+/** SHA-256 hex. Tokens (API, OAuth) are stored only in hashed form. */
 export function hashToken(token: string) {
   return createHash('sha256').update(token).digest('hex')
 }

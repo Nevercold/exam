@@ -1,34 +1,26 @@
 <script setup lang="ts">
-import type { FormSubmitEvent } from '@nuxt/ui'
-
 useHead({ title: 'Anmelden · exam' })
 
 const route = useRoute()
-const { fetch: refreshSession, loggedIn } = useUserSession()
-const toast = useToast()
+const { loggedIn } = useUserSession()
 
-if (loggedIn.value) await navigateTo('/exams')
+const redirect = safeRedirectPath(route.query.redirect)
+if (loggedIn.value) await navigateTo(redirect)
 
-const state = reactive({ email: '', password: '' })
-const loading = ref(false)
-
-async function onSubmit(event: FormSubmitEvent<LoginInput>) {
-  loading.value = true
-  try {
-    await $fetch('/api/auth/login', { method: 'POST', body: event.data })
-    await refreshSession()
-    const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/') && !route.query.redirect.startsWith('//')
-      ? route.query.redirect
-      : '/exams'
-    await navigateTo(redirect)
-  }
-  catch (err) {
-    toast.add({ title: errorMessage(err, 'Anmeldung fehlgeschlagen'), color: 'error' })
-  }
-  finally {
-    loading.value = false
-  }
+// Codes from server/routes/auth/oidc.get.ts
+const ERRORS: Record<string, string> = {
+  'config': 'Die Anmeldung ist noch nicht eingerichtet. Bitte wende dich an deinen Admin.',
+  'cancelled': 'Die Anmeldung wurde abgebrochen oder abgelehnt.',
+  'no-email': 'In deinem Konto ist keine gültige E-Mail-Adresse hinterlegt.',
+  'email-unverified': 'Zu deiner E-Mail-Adresse gibt es bereits ein Konto. Damit es verknüpft werden kann, muss die Adresse beim Anmeldedienst verifiziert sein.',
+  'email-taken': 'Deine E-Mail-Adresse gehört bereits zu einem anderen Konto. Bitte wende dich an deinen Admin.',
+  'inactive': 'Dein Konto ist deaktiviert. Bitte wende dich an deinen Admin.',
 }
+const error = computed(() => {
+  const code = route.query.error
+  if (typeof code !== 'string') return undefined
+  return Object.hasOwn(ERRORS, code) ? ERRORS[code] : 'Anmeldung fehlgeschlagen. Bitte versuche es erneut.'
+})
 </script>
 
 <template>
@@ -44,46 +36,24 @@ async function onSubmit(event: FormSubmitEvent<LoginInput>) {
         </h1>
       </template>
 
-      <UForm
-        :schema="loginSchema"
-        :state="state"
-        class="flex flex-col gap-4"
-        @submit="onSubmit"
-      >
-        <UFormField
-          label="E-Mail"
-          name="email"
-        >
-          <UInput
-            v-model="state.email"
-            type="email"
-            autocomplete="username"
-            class="w-full"
-          />
-        </UFormField>
-        <UFormField
-          label="Passwort"
-          name="password"
-        >
-          <UInput
-            v-model="state.password"
-            type="password"
-            autocomplete="current-password"
-            class="w-full"
-          />
-        </UFormField>
+      <div class="flex flex-col gap-4">
+        <UAlert
+          v-if="error"
+          icon="i-lucide-triangle-alert"
+          color="error"
+          variant="subtle"
+          :description="error"
+        />
         <UButton
-          type="submit"
+          :to="`/auth/oidc?redirect=${encodeURIComponent(redirect)}`"
+          external
+          icon="i-lucide-log-in"
+          size="lg"
           block
-          :loading="loading"
         >
           Anmelden
         </UButton>
-      </UForm>
+      </div>
     </UCard>
-
-    <p class="text-xs text-muted text-center">
-      Noch keinen Zugang? Frag deinen Admin nach einem Einladungslink.
-    </p>
   </div>
 </template>

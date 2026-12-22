@@ -21,6 +21,7 @@ pnpm typecheck        # vue-tsc across all Nuxt tsconfigs
 pnpm test             # Vitest unit tests in test/
 pnpm build            # production build to .output/
 pnpm db:generate --name <name>   # generate a migration from server/db/schema.ts
+pnpm mock-oidc        # fake OpenID provider on :3999 for the teacher login in development
 pnpm keygen           # new Ed25519 signing key for NUXT_SIGNING_PRIVATE_KEY
 ```
 
@@ -31,7 +32,8 @@ migrations match the schema, plus a production build.
 
 - **Nuxt 4** (`app/` = client, `server/` = Nitro, `shared/` = both), **Nuxt UI v4** (Tailwind v4)
 - **SQLite via libSQL + Drizzle ORM** (`casing: 'snake_case'`); migrations run automatically on server start
-- **nuxt-auth-utils** for teacher sessions (sealed cookie, `NUXT_APP_SECRET`)
+- **nuxt-auth-utils** for teacher sessions (sealed cookie, `NUXT_APP_SECRET`) and the login via **OpenID Connect**
+  (e.g. Pocket ID, `/auth/oidc`); no passwords. Not to be confused with our own OAuth server for MCP
 - **Zod 4** for all validation; schemas in `shared/utils/` (auto-imported on client and server)
 - **MCP server** at `/mcp` (`@modelcontextprotocol/sdk`, stateless Streamable HTTP), auth via **OAuth 2.1**
   (own authorization server) or personal API tokens
@@ -41,7 +43,7 @@ migrations match the schema, plus a production build.
 
 ```
 app/
-  pages/            index (student join), p/[pin] (student exam), login, invite/[token], settings, admin/users,
+  pages/            index (student join), p/[pin] (student exam), login, settings, admin/users,
                     exams/ (list + [id] editor), runs/[id] (projector), verify, oauth/authorize
   components/       AppLogo, ApiTokens, blocks/* (editor, input and view per block type)
   composables/      useCountdown
@@ -53,17 +55,18 @@ server/
   api/              REST endpoints, file routing: name.<method>.ts
   db/schema.ts      Drizzle schema (single source of truth for tables)
   db/migrations/    generated SQL migrations (never edit once committed)
+  routes/auth/oidc  teacher login (start + callback)
   routes/mcp.ts     MCP endpoint; routes/oauth/ + routes/.well-known/ OAuth
   oauth/core.ts     pure OAuth rules (PKCE, redirect URIs, CIMD, scope, resource), unit-tested
   mcp/              MCP server (tools + exam://schema resource)
   utils/            db, auth (requireTeacher/requireAdmin), exams (access, runs), signing, rate-limit,
-                    invites, api-tokens, oauth, crypto, safe-fetch
+                    oidc (login rules), api-tokens, oauth, crypto, safe-fetch
   plugins/          db (migrations), zod-locale, session-check, oauth-cleanup
 shared/utils/       exam.ts (block model, student view, templates, warnings), hints.ts (formal hints),
                     relations.ts (relationships from FKs, diagram layout/SVG, comparison with the solution),
                     grading.ts (AI grading prompt + reply validation),
                     submission.ts (canonical JSON, hash, signature types), schemas.ts (auth/users)
-scripts/            backup.mjs (online SQLite backup), keygen.mjs, load-test.mjs
+scripts/            backup.mjs (online SQLite backup), keygen.mjs, load-test.mjs, mock-oidc.mjs
 docs/               deployment.md
 test/               Vitest unit tests (pure logic, no Nuxt context)
 ```
@@ -75,6 +78,8 @@ test/               Vitest unit tests (pure logic, no Nuxt context)
 - **Auth in every teacher endpoint:** first line `await requireTeacher(event)` or `requireAdmin(event)`. This also
   checks the DB state (deactivated accounts). Client middleware is convenience, not security.
 - **Exam access:** `requireExamAccess(id, user.id)` (owner or shared) / `requireExamOwner` for archive and sharing.
+- **Accounts:** the OpenID provider is the source of truth for name, email and admin role (synced on every login in
+  `server/utils/oidc.ts`). Existing accounts are linked by email only if `email_verified` is true.
 - **Validation:** `readValidatedBody(event, schema.parse)` with schemas from `shared/utils/`. Same schema in the form.
 - **Errors:** `throw createError({ statusCode, message: '<German text>' })`, **not** `statusMessage`.
   On the client: `errorMessage(err)` from `app/utils/errors.ts`.
@@ -88,7 +93,7 @@ test/               Vitest unit tests (pure logic, no Nuxt context)
 - **Solutions:** content reaches students only through `toStudentContent()` (allow-list schema, tested).
 - **Run lifecycle:** `runStatus()` (waiting → running → ended) and `canSign()` (running + 10 min grace) in
   `server/utils/exams.ts` are the single source of truth; no content is sent while a run is waiting.
-- **DB access:** `useDb()` + `tables.<name>`. Never send password/token hashes to the client (`toPublicUser`).
+- **DB access:** `useDb()` + `tables.<name>`. Never send token hashes or `oidcSub` to the client (`toPublicUser`).
 - **Performance (school Wi-Fi!):** student pages use the lean `default` layout. pdfmake/pdf-lib are loaded lazily
   on export only. No external CDNs, fonts or icon APIs. Icons only from `@iconify-json/lucide`.
 - **Responsive:** every page must work at 360 px. Projector views: large and high-contrast, keyboard-operable.
@@ -128,6 +133,10 @@ test/               Vitest unit tests (pure logic, no Nuxt context)
 - Vitest has no Nuxt auto-imports: server utils used in tests import shared helpers explicitly.
 - `useFetch` uses its own `$fetch`, so the 401 handler in `session-expired.client.ts` only covers direct `$fetch`
   calls. Page loads are covered by `server/plugins/session-check.ts`.
+- `defineOAuth…EventHandler` (nuxt-auth-utils) passes a `RequestEvent`: import h3 helpers from `nuxt/server` in that
+  file, the auto-imported ones work but fail the typecheck.
+- `pnpm db:generate` asks "renamed or new?" when columns are added and dropped at once and fails without a TTY:
+  generate two migrations (add first, then drop).
 - New Nitro plugins (`server/plugins/*`) need a dev-server restart.
 - The shell is zsh: unquoted `$var` does not word-split in loops; use `xargs`.
 - OAuth: never redirect to an unverified `redirect_uri`. OAuth access tokens are `api_token` rows, so `/mcp` has a

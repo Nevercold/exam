@@ -8,7 +8,7 @@ export default defineNuxtPlugin(() => {
   globalThis.$fetch = $fetch.create({
     async onResponseError({ request, response }) {
       const url = typeof request === 'string' ? request : request.url
-      if (response.status !== 401 || !url.startsWith('/api/') || url.startsWith('/api/auth/') || url.startsWith('/api/invites/')) return
+      if (response.status !== 401 || !url.startsWith('/api/') || url.startsWith('/api/auth/')) return
       if (redirecting || route.path === '/login') return
 
       redirecting = true

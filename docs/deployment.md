@@ -6,14 +6,38 @@ Self-hosted with Docker: a single container with SQLite, optionally with Caddy f
 
 ```bash
 cp .env.example .env
-# fill in NUXT_APP_SECRET, NUXT_ADMIN_EMAIL, NUXT_ADMIN_PASSWORD and DOMAIN, then create the signing key:
+# fill in NUXT_APP_SECRET, the OpenID client (see "Teacher login") and DOMAIN, then create the signing key:
 docker run --rm ghcr.io/nevercold/exam:latest node scripts/keygen.mjs >> .env
 
 docker compose up -d                                          # variant A: app + Caddy (automatic HTTPS)
 docker compose -f docker-compose.standalone.yml up -d        # variant B: behind your own reverse proxy
 ```
 
-Log in with the admin account, then invite colleagues under **Benutzer**.
+## Teacher login (OpenID Connect)
+
+Teachers log in only through an OpenID provider; there are no passwords in exam. Example with
+[Pocket ID](https://pocket-id.org):
+
+1. Create the user group `admin` (the **name**, not the friendly name) and add the admins.
+2. Create an OIDC client with the callback URL `https://exam.example.org/auth/oidc`. Keep it confidential
+   (not a public client); PKCE can be switched on.
+3. **Access** tab: tick the groups that may log in (admins too). A new client lets nobody in.
+4. Put client id, secret and the discovery URL into `.env` (see Configuration).
+
+Accounts are created on the first login. Name, email and admin role are taken over on **every** login, so a
+change of groups takes effect at the next login (sessions last up to 14 days). To lock somebody out immediately,
+deactivate the account under **Benutzer**: that also ends sessions and API tokens. Removing somebody only at the
+provider does not.
+
+If the provider is down, nobody can log in; existing sessions and running exams are not affected.
+
+### Upgrading from password login
+
+**Back up the database first**: the migration deletes all password hashes and open invites. Everybody has to log
+in again; MCP connections and API tokens of an account work again after its first login. Existing accounts
+(with their exams) are linked on the first login if the email is the same **and verified** at the provider.
+In Pocket ID, tick "Email address is verified" on the user's page beforehand. The login refuses to link unverified
+addresses, because users can edit their own email there.
 
 ## Requirements & sizing
 
@@ -52,8 +76,11 @@ does not end running exams, and students keep working in their browsers while th
 | `NUXT_SIGNING_PRIVATE_KEY` | yes | Ed25519 key that signs student PDFs, created with `node scripts/keygen.mjs`. **Back it up**: without it, PDFs signed with it can't be verified. |
 | `NUXT_SIGNING_KEY_ID` | no | Id of the current key (default `k1`), stored in every signature |
 | `NUXT_SIGNING_RETIRED_KEYS` | no | After a key rotation: JSON `{"k1":"<public key>"}` of old keys that stay valid for verification |
-| `NUXT_ADMIN_EMAIL` | first start | Admin account created on startup if the email doesn't exist yet |
-| `NUXT_ADMIN_PASSWORD` | first start | Initial admin password. **Remove it from `.env` afterwards.** |
+| `NUXT_OAUTH_OIDC_OPENID_CONFIG` | yes | Discovery URL, e.g. `https://id.example.org/.well-known/openid-configuration` |
+| `NUXT_OAUTH_OIDC_CLIENT_ID` | yes | Client id at the OpenID provider |
+| `NUXT_OAUTH_OIDC_CLIENT_SECRET` | yes | Client secret |
+| `NUXT_OAUTH_OIDC_REDIRECT_URL` | no | Callback URL, if it can't be derived from the `Host` header |
+| `NUXT_OIDC_ADMIN_GROUP` | no | Group whose members are admins (default `admin`) |
 | `DOMAIN` | variant A | Domain for Caddy's certificate |
 | `BIND` | variant B | Address the app port is bound to (default `127.0.0.1:3000`) |
 | `NUXT_AI_BASE_URL` | no | OpenAI-compatible API for grading suggestions, e.g. `https://inference.hetzner.com/api/v1` |
@@ -138,7 +165,7 @@ in the same publicly readable place).
 
 - [ ] Strong `NUXT_APP_SECRET`, `.env` not world-readable
 - [ ] `NUXT_SIGNING_PRIVATE_KEY` set and backed up outside the server
-- [ ] `NUXT_ADMIN_PASSWORD` removed from `.env` after the first start
+- [ ] OpenID client restricted to the groups that may use exam
 - [ ] HTTPS only; the app port is not reachable from the internet directly (variant B binds to localhost)
 - [ ] Regular backups, stored outside the server
 - [ ] Deactivate accounts of teachers who leave (**Benutzer**); this also ends their sessions and API tokens
@@ -147,6 +174,9 @@ in the same publicly readable place).
 
 | Problem | Cause / fix |
 |---|---|
+| Login says "noch nicht eingerichtet" | `NUXT_OAUTH_OIDC_*` incomplete |
+| Provider reports an invalid callback URL | Register exactly `https://<domain>/auth/oidc`; check that the proxy passes `Host` and `X-Forwarded-Proto` |
+| Login says the email must be verified | See "Upgrading from password login" |
 | Login succeeds but you are logged out immediately | No HTTPS (cookie is `Secure`) or `X-Forwarded-Proto` missing |
 | App doesn't start: `NUXT_SIGNING_PRIVATE_KEY is not set` | Create a key with `node scripts/keygen.mjs` and add it to `.env` |
 | Students get "Zu viele falsche PINs" | More than 200 wrong PINs from one IP within 10 minutes (whole school behind one IP); wait up to 10 minutes. Joining via QR code avoids typos. |

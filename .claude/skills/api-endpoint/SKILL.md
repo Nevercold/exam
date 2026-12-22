@@ -32,13 +32,13 @@ export default defineEventHandler(async (event) => {
 
 ## Checklist
 
-- [ ] `requireTeacher`/`requireAdmin` as the **first** line (except intentionally public routes like join/invite)
+- [ ] `requireTeacher`/`requireAdmin` as the **first** line (except intentionally public routes like join)
 - [ ] Public routes: `rateLimit(event, '<scope>', limit, windowMs)`
 - [ ] Body/query validated with Zod from `shared/utils/schemas.ts` (`readValidatedBody`, `getValidatedQuery`);
       the client form uses the same schema
 - [ ] Ownership check for shared resources (`requireExamAccess` for shared exams, `requireExamOwner` for archive/sharing)
 - [ ] Errors via `createError({ statusCode, message })` with a German message, **not** `statusMessage`
-- [ ] No password/token hashes in responses (`toPublicUser` or similar)
+- [ ] No token hashes in responses (`toPublicUser` or similar)
 - [ ] Client `$fetch` with dynamic paths: pass a generic (`$fetch<T>(…)`) to avoid "Excessive stack depth"
 - [ ] Pure logic (scoring, parsing) in testable functions, tests in `test/`
 - [ ] Afterwards: `pnpm lint && pnpm typecheck && pnpm test`

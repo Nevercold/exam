@@ -31,11 +31,11 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
 
   runtimeConfig: {
-    // Override via NUXT_DATABASE_URL, NUXT_ADMIN_EMAIL, ...
+    // Override via NUXT_DATABASE_URL, NUXT_OIDC_ADMIN_GROUP, ...
+    // The OpenID client itself is configured via NUXT_OAUTH_OIDC_* (nuxt-auth-utils).
     databaseUrl: 'file:./data/exam.db',
-    adminEmail: '',
-    adminPassword: '',
-    adminName: 'Admin',
+    // Members of this group at the OpenID provider are admins
+    oidcAdminGroup: 'admin',
     // Ed25519 private key (PKCS8 DER, base64), see `pnpm keygen`. Required in production.
     signingPrivateKey: '',
     signingKeyId: 'k1',
