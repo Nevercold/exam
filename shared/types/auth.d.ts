@@ -4,6 +4,7 @@ declare module '#auth-utils' {
     name: string
     email: string
     isAdmin: boolean
+    picture: string | null
   }
 
   // Server only, never sent to the client

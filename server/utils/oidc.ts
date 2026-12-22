@@ -21,6 +21,8 @@ const claimsSchema = z.object({
   name: z.string().trim().optional().catch(undefined),
   preferred_username: z.string().trim().optional().catch(undefined),
   groups: z.array(z.string()).optional().catch(undefined),
+  // Short, because it is part of the session cookie (4 KB limit). An unusable picture must never block the login
+  picture: z.url({ protocol: /^https?$/ }).max(300).optional().catch(undefined),
 })
 
 /** Validates the userinfo response. Being admin depends only on the group, so a missing claim means "no admin". */
@@ -36,6 +38,8 @@ export function parseOidcClaims(raw: unknown, adminGroup: string) {
     emailVerified: c.email_verified === true,
     name: (c.name || c.preferred_username || c.email).slice(0, 100),
     isAdmin: !!adminGroup && !!c.groups?.includes(adminGroup),
+    // null (not undefined), so that a picture removed at the provider is removed here too
+    picture: c.picture ?? null,
   }
 }
 export type OidcProfile = ReturnType<typeof parseOidcClaims>
@@ -64,18 +68,18 @@ export function planOidcLogin(profile: OidcProfile, bySub: Account | undefined, 
   return { action: 'update', id: byEmail.id, updateEmail: false }
 }
 
-/** Finds, links or creates the account and takes over name, email and admin role from the provider. */
+/** Finds, links or creates the account and takes over name, email, picture and admin role from the provider. */
 export async function loginWithOidc(profile: OidcProfile): Promise<User> {
   const db = useDb()
   const t = tables.users
   const bySub = await db.select().from(t).where(eq(t.oidcSub, profile.sub)).get()
   const byEmail = await db.select().from(t).where(eq(t.email, profile.email)).get()
   const plan = planOidcLogin(profile, bySub, byEmail)
-  const { sub: oidcSub, name, email, isAdmin } = profile
+  const { sub: oidcSub, name, email, isAdmin, picture } = profile
 
-  if (plan.action === 'create') return await db.insert(t).values({ oidcSub, name, email, isAdmin }).returning().get()
+  if (plan.action === 'create') return await db.insert(t).values({ oidcSub, name, email, isAdmin, picture }).returning().get()
   return await db.update(t)
-    .set({ oidcSub, name, isAdmin, ...(plan.updateEmail ? { email } : {}) })
+    .set({ oidcSub, name, isAdmin, picture, ...(plan.updateEmail ? { email } : {}) })
     .where(eq(t.id, plan.id))
     .returning().get()
 }

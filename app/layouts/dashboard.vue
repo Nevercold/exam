@@ -54,7 +54,7 @@ const userMenu: DropdownMenuItem[][] = [
           >
             <UButton
               :label="collapsed ? undefined : user?.name"
-              :avatar="{ alt: user?.name }"
+              :avatar="{ src: user?.picture ?? undefined, alt: user?.name }"
               color="neutral"
               variant="ghost"
               block

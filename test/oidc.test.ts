@@ -15,7 +15,7 @@ const code = (fn: () => unknown) => {
 
 describe('parseOidcClaims', () => {
   it('normalizes the email and maps the admin group', () => {
-    expect(parseOidcClaims(claims, 'admin')).toEqual({ sub: 's1', email: 'max@schule.de', emailVerified: true, name: 'Max', isAdmin: true })
+    expect(parseOidcClaims(claims, 'admin')).toEqual({ sub: 's1', email: 'max@schule.de', emailVerified: true, name: 'Max', isAdmin: true, picture: null })
   })
 
   it('never grants admin without the group', () => {
@@ -26,6 +26,14 @@ describe('parseOidcClaims', () => {
 
   it('treats a missing email_verified as unverified', () => {
     expect(parseOidcClaims({ ...claims, email_verified: undefined }, 'x').emailVerified).toBe(false)
+  })
+
+  it('takes over the picture, but ignores unusable ones', () => {
+    const picture = (value: unknown) => parseOidcClaims({ ...claims, picture: value }, 'x').picture
+    expect(picture('https://id.example.org/api/users/1/profile-picture.png')).toBe('https://id.example.org/api/users/1/profile-picture.png')
+    for (const bad of ['javascript:alert(1)', 'data:image/png;base64,AA', '/relative.png', `https://id.example.org/${'x'.repeat(300)}`, '', 5, undefined]) {
+      expect(picture(bad)).toBe(null)
+    }
   })
 
   it('reports missing claims', () => {

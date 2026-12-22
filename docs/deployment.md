@@ -26,7 +26,7 @@ Teachers log in only through an OpenID provider; there are no passwords in exam.
 3. **Access** tab: tick the groups that may log in (admins too). A new client lets nobody in.
 4. Put client id, secret and the discovery URL into `.env` (see Configuration).
 
-Accounts are created on the first login. Name, email and admin role are taken over on **every** login, so a
+Accounts are created on the first login. Name, email, profile picture and admin role are taken over on **every** login, so a
 change of groups takes effect at the next login (sessions last up to 14 days). To lock somebody out immediately,
 deactivate the account under **Benutzer**: that also ends sessions and API tokens. Removing somebody only at the
 provider does not.

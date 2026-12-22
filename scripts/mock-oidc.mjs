@@ -7,7 +7,7 @@ const port = Number(process.env.PORT ?? 3999)
 const issuer = `http://localhost:${port}`
 
 const users = {
-  admin: { sub: 'mock-admin', name: 'Admin', email: 'admin@example.org', email_verified: true, groups: ['admin'] },
+  admin: { sub: 'mock-admin', name: 'Admin', email: 'admin@example.org', email_verified: true, groups: ['admin'], picture: `${issuer}/picture.svg` },
   teacher: { sub: 'mock-teacher', name: 'Lehrkraft', email: 'teacher@example.org', email_verified: true, groups: [] },
   unverified: { sub: 'mock-unverified', name: 'Unverifiziert', email: 'unverified@example.org', email_verified: false, groups: [] },
 }
@@ -56,6 +56,11 @@ createServer(async (req, res) => {
     const part = data => Buffer.from(JSON.stringify(data)).toString('base64url')
     const idToken = `${part({ alg: 'none' })}.${part({ iss: issuer, aud: grant.clientId, nonce: grant.nonce, ...users[grant.user] })}.mock`
     return json(200, { access_token: token, token_type: 'Bearer', id_token: idToken })
+  }
+
+  if (url.pathname === '/picture.svg') {
+    return res.writeHead(200, { 'content-type': 'image/svg+xml' })
+      .end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#059669"/><circle cx="5" cy="5" r="3" fill="#fff"/></svg>')
   }
 
   if (url.pathname === '/end-session') {

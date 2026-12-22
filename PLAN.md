@@ -16,7 +16,7 @@ First use case: normalization exams (LF 8.2, FISI 2nd year): unnormalized table 
 | Head count | Projector shows how many students are connected: anonymous random id per browser, in memory only |
 | After the run ends | PDFs are still signed for **10 minutes** (grace period, marked on the verification page); after that exports are **unsigned** and visibly marked |
 | Multiple exports | Allowed; each PDF carries its own signature timestamp, the teacher uses the latest |
-| Roles | `admin` (deactivates accounts) and `teacher`; login only via OpenID Connect (e.g. Pocket ID), accounts are created on first login, admin role from a provider group |
+| Roles | `admin` (deactivates accounts) and `teacher`; login only via OpenID Connect (e.g. Pocket ID), accounts are created on first login, admin role from a provider group, profile picture shown on teacher pages only |
 | Sharing | An exam can be shared with all colleagues; everyone with access can view (incl. solution), edit, copy and start it |
 | Solution access | Everyone with access to an exam sees its solution |
 | Grading | Manual. Verification page: upload **one** student PDF → signature check + answer side by side with the solution. No automatic scoring or diffing |
@@ -86,7 +86,7 @@ just an exam whose solution has unchanged tables in every step.
 Accounts, API tokens and OAuth follow Quizzle (see `server/db/schema.ts`):
 
 ```
-user            id, name, email (unique), oidcSub (unique, null until first OpenID login), isAdmin, active
+user            id, name, email (unique), oidcSub (unique, null until first OpenID login), picture (URL), isAdmin, active
 api_token       id, userId, name, prefix, tokenHash, expiresAt, revokedAt, source ('manual'|'oauth'),
                 oauthClientId, refreshTokenHash, refreshExpiresAt          -- OAuth access tokens are rows here
 oauth_client    id, name, redirectUris                                     -- DCR; CIMD clients not stored
@@ -135,8 +135,8 @@ solution. The student's name and answers stay in the browser.
 ## Security and privacy
 
 - Server never receives student names or answers; the sign endpoint takes a hash only.
-- No student accounts; nothing about students is stored. Teacher accounts store email, name
-  and the OpenID subject (no passwords).
+- No student accounts; nothing about students is stored. Teacher accounts store email, name,
+  profile picture URL and the OpenID subject (no passwords).
 - Solutions never reach student clients: the student endpoint strips them through an allow-list
   zod schema (`toStudentContent`), covered by tests.
 - Signing key from env (`NUXT_SIGNING_PRIVATE_KEY`, PKCS8), key id `kid` in each signature so keys

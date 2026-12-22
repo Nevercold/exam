@@ -4,6 +4,7 @@ import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 definePageMeta({ layout: 'dashboard', middleware: 'admin' })
 useHead({ title: 'Benutzer · exam' })
 
+const UAvatar = resolveComponent('UAvatar')
 const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
 const UDropdownMenu = resolveComponent('UDropdownMenu')
@@ -50,9 +51,12 @@ const columns: TableColumn<Row>[] = [
   {
     accessorKey: 'name',
     header: 'Name',
-    cell: ({ row }) => h('div', { class: 'flex flex-col' }, [
-      h('span', { class: 'font-medium text-highlighted' }, row.original.name),
-      h('span', { class: 'text-muted text-xs' }, row.original.email),
+    cell: ({ row }) => h('div', { class: 'flex items-center gap-3' }, [
+      h(UAvatar, { src: row.original.picture ?? undefined, alt: row.original.name }),
+      h('div', { class: 'flex flex-col' }, [
+        h('span', { class: 'font-medium text-highlighted' }, row.original.name),
+        h('span', { class: 'text-muted text-xs' }, row.original.email),
+      ]),
     ]),
   },
   {
@@ -89,7 +93,7 @@ const columns: TableColumn<Row>[] = [
 
     <template #body>
       <p class="text-sm text-muted">
-        Konten entstehen bei der ersten Anmeldung. Name, E-Mail und Admin-Rolle kommen vom Anmeldedienst und werden bei jeder Anmeldung aktualisiert.
+        Konten entstehen bei der ersten Anmeldung. Name, E-Mail, Profilbild und Admin-Rolle kommen vom Anmeldedienst und werden bei jeder Anmeldung aktualisiert.
       </p>
       <UTable
         :data="users"
