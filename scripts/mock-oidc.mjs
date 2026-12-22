@@ -24,6 +24,7 @@ createServer(async (req, res) => {
       authorization_endpoint: `${issuer}/authorize`,
       token_endpoint: `${issuer}/token`,
       userinfo_endpoint: `${issuer}/userinfo`,
+      end_session_endpoint: `${issuer}/end-session`,
     })
   }
 
@@ -55,6 +56,12 @@ createServer(async (req, res) => {
     const part = data => Buffer.from(JSON.stringify(data)).toString('base64url')
     const idToken = `${part({ alg: 'none' })}.${part({ iss: issuer, aud: grant.clientId, nonce: grant.nonce, ...users[grant.user] })}.mock`
     return json(200, { access_token: token, token_type: 'Bearer', id_token: idToken })
+  }
+
+  if (url.pathname === '/end-session') {
+    const back = url.searchParams.get('post_logout_redirect_uri')
+    if (!url.searchParams.get('id_token_hint') || !back) return json(400, { error: 'invalid_request' })
+    return res.writeHead(302, { location: back }).end()
   }
 
   if (url.pathname === '/userinfo') {

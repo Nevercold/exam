@@ -5,6 +5,11 @@ declare module '#auth-utils' {
     email: string
     isAdmin: boolean
   }
+
+  // Server only, never sent to the client
+  interface SecureSessionData {
+    idToken?: string
+  }
 }
 
 export {}

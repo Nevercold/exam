@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { OidcError, parseOidcClaims, planOidcLogin } from '../server/utils/oidc'
+import { buildLogoutUrl, OidcError, parseOidcClaims, planOidcLogin } from '../server/utils/oidc'
 import { safeRedirectPath } from '../shared/utils/redirect'
 
 const claims = { sub: 's1', email: ' Max@Schule.DE ', email_verified: true, name: 'Max', groups: ['admin'] }
@@ -62,6 +62,15 @@ describe('planOidcLogin', () => {
   it('rejects deactivated accounts', () => {
     expect(code(() => planOidcLogin(profile, { ...linked, active: false }, undefined))).toBe('inactive')
     expect(code(() => planOidcLogin(profile, undefined, { ...legacy, active: false }))).toBe('inactive')
+  })
+})
+
+describe('buildLogoutUrl', () => {
+  it('adds the parameters and keeps an existing query', () => {
+    const url = new URL(buildLogoutUrl('https://id.example.org/end?x=1', { idToken: 'a.b.c', clientId: 'exam', returnTo: 'https://exam.example.org/login' }))
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      x: '1', id_token_hint: 'a.b.c', client_id: 'exam', post_logout_redirect_uri: 'https://exam.example.org/login',
+    })
   })
 })
 

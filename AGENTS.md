@@ -80,6 +80,8 @@ test/               Vitest unit tests (pure logic, no Nuxt context)
 - **Exam access:** `requireExamAccess(id, user.id)` (owner or shared) / `requireExamOwner` for archive and sharing.
 - **Accounts:** the OpenID provider is the source of truth for name, email and admin role (synced on every login in
   `server/utils/oidc.ts`). Existing accounts are linked by email only if `email_verified` is true.
+- **Logout** also ends the session at the provider (`oidcLogoutUrl`). It needs the ID token, kept in the `secure` part
+  of the session cookie: server only, and the whole cookie must stay below 4 KB.
 - **Validation:** `readValidatedBody(event, schema.parse)` with schemas from `shared/utils/`. Same schema in the form.
 - **Errors:** `throw createError({ statusCode, message: '<German text>' })`, **not** `statusMessage`.
   On the client: `errorMessage(err)` from `app/utils/errors.ts`.

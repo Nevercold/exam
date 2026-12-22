@@ -1,3 +1,4 @@
+import type { H3Event } from 'h3'
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { emailSchema } from '../../shared/utils/schemas'
@@ -82,4 +83,28 @@ export async function loginWithOidc(profile: OidcProfile): Promise<User> {
 export function oidcConfigured(): boolean {
   const { clientId, clientSecret, openidConfig } = useRuntimeConfig().oauth.oidc
   return !!(clientId && clientSecret && openidConfig)
+}
+
+/** OpenID Connect RP-Initiated Logout request. */
+export function buildLogoutUrl(endpoint: string, opts: { idToken: string, clientId: string, returnTo: string }): string {
+  const url = new URL(endpoint)
+  url.searchParams.set('id_token_hint', opts.idToken)
+  url.searchParams.set('client_id', opts.clientId)
+  url.searchParams.set('post_logout_redirect_uri', opts.returnTo)
+  return url.toString()
+}
+
+/** Logout URL at the provider, or null if it has none or can't be reached (then only the local session ends). */
+export async function oidcLogoutUrl(event: H3Event, idToken: string | undefined): Promise<string | null> {
+  const { clientId, openidConfig, redirectURL } = useRuntimeConfig().oauth.oidc
+  if (!idToken || !clientId || !openidConfig) return null
+  try {
+    const discovery = await $fetch<{ end_session_endpoint?: string }>(openidConfig as string, { timeout: 3000, retry: 0 })
+    if (!discovery.end_session_endpoint) return null
+    const returnTo = new URL('/login', redirectURL || oauthIssuer(event)).toString()
+    return buildLogoutUrl(discovery.end_session_endpoint, { idToken, clientId, returnTo })
+  }
+  catch {
+    return null
+  }
 }

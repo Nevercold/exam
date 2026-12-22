@@ -11,9 +11,9 @@ const links = computed<NavigationMenuItem[]>(() => [
 ])
 
 async function logout() {
-  await $fetch('/api/auth/logout', { method: 'POST' })
+  const { redirect } = await $fetch('/api/auth/logout', { method: 'POST' })
   await clear()
-  await navigateTo('/login')
+  await navigateTo(redirect, { external: true })
 }
 
 const userMenu: DropdownMenuItem[][] = [

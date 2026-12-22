@@ -13,9 +13,15 @@ function fail(event: RequestEvent, code: OidcLoginError) {
 
 const oidcHandler = defineOAuthOidcEventHandler({
   config: { scope: ['openid', 'profile', 'email', 'groups'] },
-  async onSuccess(event, { user: claims }) {
+  async onSuccess(event, { user: claims, tokens }) {
     const user = await loginWithOidc(parseOidcClaims(claims, useRuntimeConfig().oidcAdminGroup))
-    await replaceUserSession(event, { user: toSessionUser(user), loggedInAt: Date.now() })
+    // The logout needs the ID token. Browsers drop cookies over 4 KB: leave out a huge one (logout is local then)
+    const idToken = tokens.id_token && tokens.id_token.length <= 1800 ? tokens.id_token : undefined
+    await replaceUserSession(event, {
+      user: toSessionUser(user),
+      loggedInAt: Date.now(),
+      ...(idToken ? { secure: { idToken } } : {}),
+    })
 
     const target = safeRedirectPath(getCookie(event, REDIRECT_COOKIE))
     deleteCookie(event, REDIRECT_COOKIE, { path: '/auth/oidc' })

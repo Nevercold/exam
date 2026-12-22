@@ -21,6 +21,8 @@ Teachers log in only through an OpenID provider; there are no passwords in exam.
 1. Create the user group `admin` (the **name**, not the friendly name) and add the admins.
 2. Create an OIDC client with the callback URL `https://exam.example.org/auth/oidc`. Keep it confidential
    (not a public client); PKCE can be switched on.
+   Under **Advanced → Sign-out**, add the logout callback URL `https://exam.example.org/login`: "Abmelden" in exam
+   also ends the session at the provider and comes back there.
 3. **Access** tab: tick the groups that may log in (admins too). A new client lets nobody in.
 4. Put client id, secret and the discovery URL into `.env` (see Configuration).
 
