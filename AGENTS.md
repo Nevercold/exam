@@ -64,6 +64,7 @@ server/
   plugins/          db (migrations), zod-locale, session-check, oauth-cleanup
 shared/utils/       exam.ts (block model, student view, templates, warnings), hints.ts (formal hints),
                     relations.ts (relationships from FKs, diagram layout/SVG, comparison with the solution),
+                    sql.ts (runs sql-answer blocks on the given tables via sql.js, compares results),
                     grading.ts (AI grading prompt + reply validation),
                     submission.ts (canonical JSON, hash, signature types), schemas.ts (auth/users)
 scripts/            backup.mjs (online SQLite backup), keygen.mjs, load-test.mjs, mock-oidc.mjs
@@ -173,5 +174,7 @@ test/               Vitest unit tests (pure logic, no Nuxt context)
   write `@click="fn()"`.
 - The relational diagram is plain SVG from `diagramLayout()`: the Vue template renders it in the browser (escaped),
   `diagramSvg()` escapes for pdfmake's `svg` node. Never `v-html` the SVG string, it contains student input.
+- SQL answers run in a Web Worker (`app/workers/sql.worker.ts`) on sql.js (SQLite as WASM, ~690 KB, own asset, loaded
+  only if the exam has a runnable `sql-answer` block). SQLite is not MariaDB: check new SQL features against both.
 - Without `NUXT_SIGNING_PRIVATE_KEY` the dev server uses an ephemeral key (PDFs unverifiable after restart);
   production refuses to sign.

@@ -40,6 +40,7 @@ const BLOCK_ICONS: Record<BlockType, string> = {
   'text': 'i-lucide-text',
   'table': 'i-lucide-table',
   'schema-answer': 'i-lucide-table-properties',
+  'sql-answer': 'i-lucide-database',
   'freetext': 'i-lucide-pen-line',
 }
 

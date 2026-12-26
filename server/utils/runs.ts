@@ -14,7 +14,7 @@ export async function requireRunAccess(runId: string, userId: string) {
 export function toRunPointsView(run: Pick<RunRow, 'snapshot'>) {
   return {
     title: run.snapshot.title,
-    blocks: run.snapshot.blocks.flatMap(b => (b.type === 'schema-answer' || b.type === 'freetext')
+    blocks: run.snapshot.blocks.flatMap(b => (b.type !== 'text' && b.type !== 'table')
       ? [{ id: b.id, label: b.label || b.id, points: b.points ?? null }]
       : []),
   }

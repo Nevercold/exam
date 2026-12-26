@@ -210,7 +210,7 @@ const gradeOf = (r: Result | null, blockId: string) => r?.grading.result?.blocks
 function scoredBlocks(r: Result): { id: string, label: string, maxPoints: number }[] {
   const snapshot = r.server?.snapshot
   if (snapshot) {
-    return snapshot.blocks.flatMap(b => ((b.type === 'schema-answer' || b.type === 'freetext') && b.points !== undefined
+    return snapshot.blocks.flatMap(b => (b.type !== 'text' && b.type !== 'table' && b.points !== undefined
       ? [{ id: b.id, label: b.label || b.id, maxPoints: b.points }]
       : []))
   }
@@ -335,6 +335,8 @@ const rows = computed(() => {
     maxPoints: gradeOf(r, id)?.maxPoints ?? null,
   }))
 })
+
+const givenSqlTables = computed(() => sqlTables(result.value?.server?.snapshot?.blocks ?? []))
 
 function asTables(v: unknown) {
   return schemaTablesSchema.safeParse(v).data ?? []
@@ -787,8 +789,8 @@ const asText = (v: unknown) => (typeof v === 'string' ? v : '')
                 </template>
                 <p
                   v-else
-                  class="whitespace-pre-wrap"
-                  :class="{ 'text-muted italic': !asText(row.answer).trim() }"
+                  class="whitespace-pre-wrap break-words"
+                  :class="{ 'font-mono text-sm': row.type === 'sql-answer', 'text-muted italic': !asText(row.answer).trim() }"
                 >
                   {{ asText(row.answer).trim() || 'Keine Antwort' }}
                 </p>
@@ -815,7 +817,8 @@ const asText = (v: unknown) => (typeof v === 'string' ? v : '')
                 </template>
                 <p
                   v-else
-                  class="whitespace-pre-wrap"
+                  class="whitespace-pre-wrap break-words"
+                  :class="{ 'font-mono text-sm': row.type === 'sql-answer' }"
                 >
                   {{ asText(row.solution) }}
                 </p>
@@ -844,6 +847,12 @@ const asText = (v: unknown) => (typeof v === 'string' ? v : '')
                 {{ f.message }}
               </p>
             </div>
+            <BlocksSqlCompare
+              v-if="row.type === 'sql-answer' && asText(row.solution)"
+              :tables="givenSqlTables"
+              :answer="asText(row.answer)"
+              :solution="asText(row.solution)"
+            />
             <div
               v-if="gradeOf(result, row.id)"
               class="rounded-lg bg-info/10 p-3 text-sm flex gap-2"

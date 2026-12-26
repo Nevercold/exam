@@ -49,9 +49,11 @@ function requestCopy() {
 }
 
 const maxLength = computed(() => (props.block.type === 'freetext' ? props.block.maxLength : null) ?? LIMITS.freetext)
-const points = computed(() => (props.block.type === 'schema-answer' || props.block.type === 'freetext') && props.block.points
+const points = computed(() => props.block.type !== 'text' && props.block.type !== 'table' && props.block.points
   ? ` (${pointsLabel(props.block.points, props.lang)})`
   : '')
+
+const givenSqlTables = computed(() => (props.block.type === 'sql-answer' ? sqlTables(props.blocks) : []))
 
 const tr = computed(() => (props.translation?.text.trim() ? props.translation : null))
 const trAttrs = computed(() => tr.value ? { lang: tr.value.code, dir: isRtl(tr.value.code) ? 'rtl' : 'ltr' } : {})
@@ -158,6 +160,33 @@ const trLabel = computed(() => tr.value ? tx.value.translationLabel(languageName
           {{ h.message }}
         </li>
       </ul>
+    </template>
+
+    <template v-else-if="block.type === 'sql-answer'">
+      <div>
+        <h3 class="font-semibold text-highlighted">
+          {{ block.label || tx.yourSql }}
+          <span
+            v-if="points"
+            class="font-normal text-muted"
+          >{{ points }}</span>
+        </h3>
+        <p
+          v-if="tr"
+          class="text-sm text-info"
+          v-bind="trAttrs"
+        >
+          {{ tr.text }}
+        </p>
+      </div>
+      <BlocksSqlInput
+        v-model="text"
+        :tables="givenSqlTables"
+        :allow-run="block.allowRun"
+        :disabled="disabled"
+        :lang="lang"
+        :aria-label="block.label || tx.yourSql"
+      />
     </template>
 
     <template v-else-if="block.type === 'freetext'">

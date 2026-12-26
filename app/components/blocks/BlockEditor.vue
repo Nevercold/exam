@@ -5,6 +5,8 @@ const props = defineProps<{ blocks: Block[], index: number, disabled?: boolean }
 
 const preview = ref(false)
 
+const givenSqlTables = computed(() => sqlTables(props.blocks))
+
 const earlierSchemaBlocks = computed(() => props.blocks.slice(0, props.index)
   .filter(b => b.type === 'schema-answer')
   .map(b => ({ label: b.label || b.id, value: b.id })))
@@ -56,6 +58,20 @@ function copySolutionFromSource() {
           :disabled="disabled"
           placeholder="z. B. Unnormalisierte Tabelle"
           class="w-full"
+        />
+      </UFormField>
+      <UFormField
+        label="Name für SQL (optional)"
+        help="Mit Namen können SQL-Antworten die Tabelle abfragen. Zahlen werden erkannt, NULL in einer Zelle ist ein leerer Wert, eine eindeutige Zahl in der ersten Spalte wird zum Primärschlüssel."
+      >
+        <UInput
+          :model-value="block.sqlName ?? ''"
+          :maxlength="64"
+          :disabled="disabled"
+          placeholder="z. B. mitarbeiter"
+          class="w-full sm:max-w-xs"
+          :ui="{ base: 'font-mono' }"
+          @update:model-value="(block as { sqlName?: string }).sqlName = String($event).trim() || undefined"
         />
       </UFormField>
       <BlocksGivenTableEditor
@@ -172,6 +188,59 @@ function copySolutionFromSource() {
           Aus vorherigem Schritt übernehmen
         </UButton>
       </div>
+    </template>
+
+    <!-- SQL answer -->
+    <template v-else-if="block.type === 'sql-answer'">
+      <div class="grid sm:grid-cols-[1fr_10rem] gap-4">
+        <UFormField label="Beschriftung">
+          <UInput
+            v-model="block.label"
+            :maxlength="LIMITS.label"
+            :disabled="disabled"
+            placeholder="z. B. a) Offene Tickets"
+            class="w-full"
+          />
+        </UFormField>
+        <UFormField
+          label="Punkte"
+          help="sehen auch Schüler"
+        >
+          <UInputNumber
+            :model-value="block.points"
+            :min="0.5"
+            :max="100"
+            :step="0.5"
+            :disabled="disabled"
+            class="w-full"
+            @update:model-value="(block as { points?: number }).points = $event ?? undefined"
+          />
+        </UFormField>
+      </div>
+      <USwitch
+        :model-value="!!block.allowRun"
+        :disabled="disabled"
+        label="Schüler dürfen ausführen"
+        description="Sie sehen das Ergebnis ihrer Abfrage oder die Fehlermeldung, aber nicht, ob es richtig ist. Für GRANT, CREATE USER usw. ausschalten."
+        @update:model-value="(block as { allowRun?: boolean }).allowRun = $event || undefined"
+      />
+      <UAlert
+        v-if="givenSqlTables.length === 0"
+        color="warning"
+        variant="subtle"
+        icon="i-lucide-triangle-alert"
+        title="Noch keine Tabelle zum Abfragen"
+        description="Gib einer vorgegebenen Tabelle einen Namen für SQL, dann lässt sich die Abfrage ausführen und mit der Musterlösung vergleichen."
+      />
+      <UFormField label="Musterlösung (nur für Lehrkräfte sichtbar)">
+        <BlocksSqlInput
+          :model-value="block.solution ?? ''"
+          :tables="givenSqlTables"
+          allow-run
+          :disabled="disabled"
+          @update:model-value="(block as { solution: string | null }).solution = $event || null"
+        />
+      </UFormField>
     </template>
 
     <!-- freetext -->

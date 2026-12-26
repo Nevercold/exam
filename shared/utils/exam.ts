@@ -4,7 +4,7 @@ import { fkMessage } from './hints'
 // Exam content model: an exam is a list of blocks. Used by the editor, the API, the MCP server,
 // the student view (via toStudentContent) and the PDF.
 
-export const BLOCK_TYPES = ['text', 'table', 'schema-answer', 'freetext'] as const
+export const BLOCK_TYPES = ['text', 'table', 'schema-answer', 'sql-answer', 'freetext'] as const
 
 export const EXAM_TEMPLATES = ['blank', 'normalization'] as const
 
@@ -18,6 +18,7 @@ export const LIMITS = {
   tables: 20,
   blocks: 100,
   freetext: 20_000,
+  sql: 10_000,
 }
 
 const blockId = z.string().trim().min(1).max(40)
@@ -71,7 +72,7 @@ export function translatableText(b: Block | StudentBlockLike): string {
   if (b.type === 'table') return b.caption
   return b.label
 }
-type StudentBlockLike = { type: 'text', markdown: string } | { type: 'table', caption: string } | { type: 'schema-answer' | 'freetext', label: string }
+type StudentBlockLike = { type: 'text', markdown: string } | { type: 'table', caption: string } | { type: AnswerBlockType, label: string }
 
 const RTL_LANGUAGES = new Set(['ar', 'fa', 'he', 'ur', 'ps', 'ckb', 'dv', 'yi', 'ug', 'sd', 'prs', 'ks'])
 export const isRtl = (code: string) => RTL_LANGUAGES.has(code.split('-')[0]!)
@@ -108,6 +109,8 @@ export const tableBlockSchema = z.object({
   id: blockId,
   type: z.literal('table'),
   caption: label.default(''),
+  // Name of the table for `sql-answer` blocks; without it the table is only shown. Optional without default (see above).
+  sqlName: z.string().max(64).regex(/^[\p{L}_][\p{L}\p{N}_]*$/u, 'SQL-Tabellenname: nur Buchstaben, Ziffern und _, nicht mit einer Ziffer am Anfang').optional(),
   table: givenTableSchema,
 })
 
@@ -123,6 +126,17 @@ export const schemaAnswerBlockSchema = z.object({
   solution: schemaTablesSchema.nullable().default(null),
 })
 
+/** Students write SQL. It runs in the browser against all given tables that have an `sqlName`. */
+export const sqlAnswerBlockSchema = z.object({
+  id: blockId,
+  type: z.literal('sql-answer'),
+  label: label.default(''),
+  // Students can run their SQL and see its result (not whether it is correct)
+  allowRun: z.boolean().optional(),
+  points: pointsSchema,
+  solution: z.string().max(LIMITS.sql).nullable().default(null),
+})
+
 export const freetextBlockSchema = z.object({
   id: blockId,
   type: z.literal('freetext'),
@@ -136,6 +150,7 @@ export const blockSchema = z.discriminatedUnion('type', [
   textBlockSchema,
   tableBlockSchema,
   schemaAnswerBlockSchema,
+  sqlAnswerBlockSchema,
   freetextBlockSchema,
 ])
 
@@ -167,12 +182,22 @@ export const examContentSchema = z.object({
   translations: translationsSchema.optional(),
 }).superRefine((content, ctx) => {
   const seen = new Map<string, number>()
+  const sqlNames = new Set<string>()
   content.blocks.forEach((b, i) => {
     if (seen.has(b.id)) ctx.addIssue({ code: 'custom', path: ['blocks', i, 'id'], message: `Block-ID "${b.id}" ist doppelt` })
     if (b.type === 'schema-answer' && b.copyFrom !== null) {
       const source = seen.get(b.copyFrom)
       if (source === undefined || content.blocks[source]?.type !== 'schema-answer') {
         ctx.addIssue({ code: 'custom', path: ['blocks', i, 'copyFrom'], message: 'Kann nur von einem früheren Tabellen-Antwortblock übernehmen' })
+      }
+    }
+    if (b.type === 'table' && b.sqlName) {
+      const name = b.sqlName.toLowerCase()
+      if (sqlNames.has(name)) ctx.addIssue({ code: 'custom', path: ['blocks', i, 'sqlName'], message: `SQL-Tabellenname "${b.sqlName}" ist doppelt` })
+      sqlNames.add(name)
+      const columns = b.table.columns.map(c => c.trim().toLowerCase())
+      if (columns.some(c => !c) || new Set(columns).size !== columns.length) {
+        ctx.addIssue({ code: 'custom', path: ['blocks', i, 'table'], message: `Tabelle "${b.sqlName}" ist für SQL freigegeben: Jede Spalte braucht einen eigenen Namen` })
       }
     }
     seen.set(b.id, i)
@@ -194,6 +219,7 @@ const studentBlockSchema = z.discriminatedUnion('type', [
   textBlockSchema,
   tableBlockSchema,
   schemaAnswerBlockSchema.pick({ id: true, type: true, label: true, copyFrom: true, askCardinality: true, points: true }),
+  sqlAnswerBlockSchema.pick({ id: true, type: true, label: true, allowRun: true, points: true }),
   freetextBlockSchema.pick({ id: true, type: true, label: true, maxLength: true, points: true }),
 ])
 
@@ -220,6 +246,7 @@ export function toStudentContent(content: ExamContent): StudentContent {
 
 export const answerSchemas = {
   'schema-answer': schemaTablesSchema,
+  'sql-answer': z.string().max(LIMITS.sql),
   'freetext': z.string().max(LIMITS.freetext),
 } as const
 
@@ -254,7 +281,7 @@ export function withPoints(content: ExamContent, points: RunPoints): ExamContent
   return {
     ...content,
     blocks: content.blocks.map((b) => {
-      if ((b.type !== 'schema-answer' && b.type !== 'freetext') || !(b.id in points)) return b
+      if (b.type === 'text' || b.type === 'table' || !(b.id in points)) return b
       const next = { ...b }
       const p = points[b.id]
       // Delete instead of undefined: keeps the stored JSON identical to a block that never had points
@@ -305,6 +332,7 @@ export function emptyBlock(type: BlockType, id: string): Block {
     case 'text': return { id, type, markdown: '' }
     case 'table': return { id, type, caption: '', table: { columns: ['Spalte 1'], rows: [['']] } }
     case 'schema-answer': return { id, type, label: '', copyFrom: null, solution: null }
+    case 'sql-answer': return { id, type, label: '', allowRun: true, solution: null }
     case 'freetext': return { id, type, label: '', maxLength: null, solution: null }
   }
 }
@@ -313,6 +341,7 @@ export const BLOCK_LABELS: Record<BlockType, string> = {
   'text': 'Text',
   'table': 'Vorgegebene Tabelle',
   'schema-answer': 'Antwort: Tabellen',
+  'sql-answer': 'Antwort: SQL',
   'freetext': 'Antwort: Freitext',
 }
 
@@ -366,10 +395,18 @@ export function examWarnings(content: ExamContent): ExamWarning[] {
   if (!content.blocks.some(isAnswerBlock)) warnings.push({ message: 'Die Prüfung hat keinen Antwortblock' })
 
   // Points are optional, but half-scored exams give wrong totals
-  const scored = content.blocks.filter(b => (b.type === 'schema-answer' || b.type === 'freetext'))
+  const scored = content.blocks.filter(b => b.type !== 'text' && b.type !== 'table')
   if (scored.some(b => b.points !== undefined)) {
     for (const b of scored) {
       if (b.points === undefined) warnings.push({ blockId: b.id, message: `Antwortblock "${b.label || b.id}" hat keine Punktzahl` })
+    }
+  }
+
+  if (!content.blocks.some(b => b.type === 'table' && b.sqlName)) {
+    for (const b of content.blocks) {
+      if (b.type === 'sql-answer' && b.allowRun) {
+        warnings.push({ blockId: b.id, message: `„${b.label || b.id}“ lässt sich nicht ausführen: Keine vorgegebene Tabelle hat einen SQL-Namen` })
+      }
     }
   }
 

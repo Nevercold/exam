@@ -153,12 +153,12 @@ export function buildDocDefinition(opts: {
       )
       if (block.askCardinality && tables.length) body.push(...relationalModelContent(tables))
     }
-    else if (block.type === 'freetext') {
+    else if (block.type === 'freetext' || block.type === 'sql-answer') {
       const text = submission.answers[block.id]
       body.push(
         { text: `${block.label || 'Antwort'}${block.points ? ` (${pointsLabel(block.points)})` : ''}`, style: 'heading', headlineLevel: 1 },
         typeof text === 'string' && text.trim()
-          ? { text: breakable(text, 40) }
+          ? { text: breakable(text, 40), preserveLeadingSpaces: true }
           : { text: 'Keine Antwort', italics: true, color: '#71717a' },
       )
     }

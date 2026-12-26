@@ -38,6 +38,8 @@ Regeln:
 - Tabellen- und Spaltennamen sowie Reihenfolgen dürfen von der Musterlösung abweichen. Entscheidend sind die fachliche Struktur
   (Tabellen, Primär- und Fremdschlüssel, Abhängigkeiten) und vollständige, korrekte Datenzeilen.
 - Eine fachlich gleichwertige, andere Lösung ist richtig.
+- SQL-Antworten (Unterricht mit MariaDB): Jede Anweisung, die die Aufgabe löst, ist richtig, auch mit anderem Aufbau, Aliasen
+  oder anderer Groß-/Kleinschreibung. Kleine Tippfehler nur leicht abwerten, wenn der Befehl erkennbar richtig ist.
 - Freitext inhaltlich mit der Musterlösung vergleichen, nicht wörtlich.
 - Die Abschnitte "Automatische Prüfung" sind verlässlich berechnet; nutze sie. Eine nicht aufgelöste n:m-Beziehung ist
   fachlich nicht falsch, aber nicht die erwartete Lösung.
@@ -109,7 +111,7 @@ export function buildGradingMessages(content: ExamContent, answers: Answers): Gr
       if (b.markdown.trim()) out.push(b.markdown.trim())
     }
     else if (b.type === 'table') {
-      out.push(`${b.caption || 'Vorgegebene Tabelle'}:\n${givenTableText(b.table)}`)
+      out.push(`${b.caption || 'Vorgegebene Tabelle'}${b.sqlName ? ` (SQL-Tabelle ${b.sqlName})` : ''}:\n${givenTableText(b.table)}`)
     }
     else {
       const max = b.points !== undefined ? `max. ${String(b.points).replace('.', ',')} Punkte` : 'ohne Punkte'
@@ -165,7 +167,7 @@ export function parseGradingReply(text: string, content: ExamContent, model: str
   const parsed = modelAnswerSchema.parse(extractJson(text))
   const byId = new Map(parsed.blocks.map(b => [b.id, b]))
   const blocks: BlockGrade[] = content.blocks.flatMap((b) => {
-    if (b.type !== 'schema-answer' && b.type !== 'freetext') return []
+    if (b.type === 'text' || b.type === 'table') return []
     const reply = byId.get(b.id)
     const max = b.points ?? null
     const raw = reply?.points

@@ -11,6 +11,7 @@ type ExamContent = {
 type Block =
   | { id: string, type: 'text', markdown: string }                // task text; Markdown, no HTML
   | { id: string, type: 'table', caption: string,                 // table given in the task
+      sqlName?: string,                                           // makes it queryable in sql-answer blocks
       table: { columns: string[], rows: string[][] } }            // every row has one cell per column
   | { id: string, type: 'schema-answer', label: string,           // student builds tables
       copyFrom: string | null,                                    // id of an EARLIER schema-answer block:
@@ -20,13 +21,16 @@ type Block =
                                                                   // FK and see the relational diagram; omit = off
       points?: number,                                            // max. points (0.5–100, steps of 0.5), shown to students
       solution: SchemaTable[] | null }                            // model solution (never shown to students)
+  | { id: string, type: 'sql-answer', label: string,              // student writes SQL (see "SQL exams")
+      allowRun?: boolean,                                         // true: students can run it and see the result
+      points?: number, solution: string | null }                  // solution = SQL only, no explanations
   | { id: string, type: 'freetext', label: string,                // student writes text
       maxLength: number | null, points?: number,
       solution: string | null }                                   // solution = expected reasoning
 
 // Optional on ExamContent: translations of the task texts, keyed by BCP 47 code ("uk", "ar", "pt-BR"; not "de").
 // Students can switch one on; it is shown below the German original. Answers and the PDF stay German.
-// blocks: one string per block id: text → Markdown, table → caption, schema-answer/freetext → label.
+// blocks: one string per block id: text → Markdown, table → caption, answer blocks → label.
 // Table contents and solutions are never translated. Max. 10 languages. Omit the field if there are none.
 type Translations = Record<string, { title: string, blocks: Record<string, string> }>
 
@@ -90,6 +94,20 @@ teacher's grading (and AI grading suggestions on the verification page); student
 
 Block ids: short, stable, e.g. "intro", "given", "1nf-tables". Limits: 30 columns, 50 rows, 20 tables,
 500 chars per cell.
+
+## SQL exams
+
+Give the data as \`table\` blocks with an \`sqlName\` (letters, digits, _). All of them together form the database of
+every sql-answer block, wherever they stand. Column names must be unique and non-empty, without spaces. Cells: integers and
+decimals (with a point) become numbers, NULL is the empty value, dates are written 2026-12-01. A unique integer in the
+first column becomes the auto-incrementing primary key. Foreign keys are not enforced; describe them in a text block.
+
+Students' SQL and the solution run in the browser on SQLite, every run on fresh data. Basic MariaDB syntax works
+(SELECT, JOIN, GROUP BY, INSERT, UPDATE, DELETE, CREATE TABLE incl. AUTO_INCREMENT, NOW()). Not available: GRANT,
+CREATE USER, SHOW, TRUNCATE, ALTER … MODIFY. For those omit allowRun; the teacher then grades by reading.
+On the verification page the teacher sees whether an answer returns the same result (or leaves the same data) as the
+solution, so \`solution\` must be plain runnable SQL. Row order counts only if the solution has ORDER BY. Choose data where typical
+mistakes (> instead of >=, missing WHERE, INNER instead of LEFT JOIN) give a different result.
 
 ## Normalization exams (template "normalization")
 

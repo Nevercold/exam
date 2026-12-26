@@ -12,6 +12,7 @@ const KIND: Record<BlockType, string> = {
   'text': 'Aufgabentext',
   'table': 'Beschriftung der Tabelle',
   'schema-answer': 'Beschriftung des Antwortblocks',
+  'sql-answer': 'Beschriftung des Antwortblocks',
   'freetext': 'Beschriftung des Antwortblocks',
 }
 
